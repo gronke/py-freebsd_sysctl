@@ -54,11 +54,11 @@ def _sysctl() -> typing.Any:
 
 
 def sysctl(
-    oid: typing.List[int],
-    oldp: typing.Any=None,
-    oldlen: typing.Optional[ctypes.c_size_t]=None,
-    newp: typing.Any=None,
-    newlen: int=0
+    oid: list[int],
+    oldp: typing.Any = None,
+    oldlen: ctypes.c_size_t | None = None,
+    newp: typing.Any = None,
+    newlen: int = 0
 ) -> None:
     """Call sysctl(3) and raise OSError when it fails."""
     name = (ctypes.c_int * len(oid))(*oid)
