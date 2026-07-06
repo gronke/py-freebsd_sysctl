@@ -45,7 +45,7 @@ class CtlType:
     @property
     def value(self) -> typing.Any:
         if self.unpack_format is None:
-            return self.data.value
+            return self.data
         values = list(struct.unpack(
             f"{self.unpack_format * self.amount}",
             self.data
@@ -82,7 +82,7 @@ class STRING(CtlType):
 
     @property
     def value(self) -> str:
-        return self.data.value.decode()
+        return self.data.split(b"\x00", 1)[0].decode()
 
 
 class S64(CtlType):

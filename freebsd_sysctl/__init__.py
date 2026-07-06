@@ -195,7 +195,7 @@ class Sysctl:
                     raise
                 size *= 2
                 continue
-            return ctl_type(buf, size)
+            return ctl_type(buf.raw, size)
 
     @staticmethod
     def query_description(
