@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build:
+    name: Build distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: python -m pip install dist/*.whl
+      - run: python -c "import freebsd_sysctl; print(freebsd_sysctl.__version__)"
+
+  test-freebsd:
+    name: Test on FreeBSD ${{ matrix.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["14.4", "15.1"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils ovmf genisoimage
+      - name: Cache FreeBSD VM image
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/freebsd_sysctl-vm/*.xz
+          key: freebsd-vm-${{ matrix.release }}-v1
+      - name: Run the test suite in a FreeBSD VM
+        run: tests/vm/run.sh --release "${{ matrix.release }}"
+      - name: Upload VM console log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vm-console-${{ matrix.release }}
+          path: /tmp/freebsd_sysctl-vm-*/console.log
+          if-no-files-found: ignore
