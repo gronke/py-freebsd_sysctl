@@ -182,10 +182,20 @@ class Sysctl:
         size: int,
         ctl_type: freebsd_sysctl.types.CtlType
     ) -> bytes:
-        buf = ctypes.create_string_buffer(size)
-        oldlen = ctypes.c_size_t(size)
-        freebsd_sysctl.libc.sysctl(oid, buf, oldlen)
-        return ctl_type(buf, size)
+        # the value can grow between the size query and the read
+        attempts = 4
+        while True:
+            buf = ctypes.create_string_buffer(size)
+            oldlen = ctypes.c_size_t(size)
+            try:
+                freebsd_sysctl.libc.sysctl(oid, buf, oldlen)
+            except OSError as err:
+                attempts -= 1
+                if (err.errno != errno.ENOMEM) or (attempts == 0):
+                    raise
+                size *= 2
+                continue
+            return ctl_type(buf, size)
 
     @staticmethod
     def query_description(
