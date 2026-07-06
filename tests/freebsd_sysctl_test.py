@@ -21,6 +21,7 @@
 # STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
 # IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
+import errno
 import os.path
 import pytest
 import subprocess
@@ -158,12 +159,19 @@ def test_sysctl_values(benchmark, sysctl_types):
 
     def lookup_values(sysctl_types):
         for sysctl_name, sysctl_type in sysctl_types.items():
-            yield sysctl_name, freebsd_sysctl.Sysctl(sysctl_name).raw_value
+            try:
+                yield sysctl_name, freebsd_sysctl.Sysctl(sysctl_name).raw_value
+            except OSError:
+                # the kernel refuses to read some sysctls, for example
+                # NODEs without a handler; sysctl(8) cannot read them either
+                continue
 
     raw_values = dict(benchmark(lookup_values, sysctl_types))
 
     mismatches = []
     for sysctl_name, sysctl_type in sysctl_types.items():
+        if sysctl_name not in raw_values:
+            continue
         raw_value = raw_values[sysctl_name]
 
         if any([
@@ -202,13 +210,20 @@ def test_sysctl_descriptions(benchmark, sysctl_types):
 
     def lookup_descriptions(sysctl_types):
         for sysctl_name, sysctl_type in sysctl_types.items():
-            yield sysctl_name, freebsd_sysctl.Sysctl(sysctl_name).description
+            try:
+                yield sysctl_name, freebsd_sysctl.Sysctl(sysctl_name).description
+            except OSError as err:
+                # dynamic sysctls can vanish between listing and lookup
+                if err.errno != errno.ENOENT:
+                    raise
 
     descriptions = dict(benchmark(lookup_descriptions, sysctl_types))
 
     for sysctl_name, sysctl_type in sysctl_types.items():
         if sysctl_type.upper() == "NODE":
             # skip NODE types because /sbin/sysctl returns multiple results
+            continue
+        if sysctl_name not in descriptions:
             continue
         stdout = subprocess.check_output([
             "/sbin/sysctl",
@@ -255,3 +270,17 @@ def test_sysctl_refresh():
         list.append(bytearray(10 * 1024 * 1024))
         assert last != sysctl.value
         last = sysctl.value
+
+
+def test_unknown_sysctl_name_raises():
+    with pytest.raises(OSError) as excinfo:
+        freebsd_sysctl.Sysctl("kern.does.not.exist").oid
+    assert excinfo.value.errno == errno.ENOENT
+
+
+def test_unknown_sysctl_oid_raises():
+    # the kernel echoes unknown OIDs numerically in name lookups,
+    # so only the value query reports the missing sysctl
+    with pytest.raises(OSError) as excinfo:
+        freebsd_sysctl.Sysctl(oid=[0x7fffffff]).value
+    assert excinfo.value.errno == errno.ENOENT
