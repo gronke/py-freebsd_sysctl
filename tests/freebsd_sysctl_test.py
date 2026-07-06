@@ -266,16 +266,6 @@ def test_security_jail_param_list(benchmark):
         "the order of children or their names differed"
     )
 
-def test_sysctl_refresh():
-    sysctl = freebsd_sysctl.Sysctl("vm.stats.vm.v_free_count")
-    last = sysctl.value
-    list = []
-    for _i in range(10):
-        list.append(bytearray(10 * 1024 * 1024))
-        assert last != sysctl.value
-        last = sysctl.value
-
-
 def test_unknown_sysctl_name_raises():
     with pytest.raises(OSError) as excinfo:
         _ = freebsd_sysctl.Sysctl("kern.does.not.exist").oid
@@ -303,6 +293,15 @@ def test_opaque_value_returns_complete_bytes(sysctl_name, volatile):
     assert len(value) == len(expected)
     if not volatile:
         assert value == expected
+
+
+def test_value_fetches_current_state():
+    sysctl = freebsd_sysctl.Sysctl("kern.lastpid")
+    first = sysctl.value
+    subprocess.run(["/usr/bin/true"], check=True)
+    assert sysctl.value != first
+
+
 def test_has_flag():
     assert freebsd_sysctl.flags.SECURE == 0x08000000
 
