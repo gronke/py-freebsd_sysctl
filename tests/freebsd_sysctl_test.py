@@ -284,3 +284,18 @@ def test_unknown_sysctl_oid_raises():
     with pytest.raises(OSError) as excinfo:
         freebsd_sysctl.Sysctl(oid=[0x7fffffff]).value
     assert excinfo.value.errno == errno.ENOENT
+BINARY_SYSCTLS = [
+    # sysctl name, value changes between reads
+    ("kern.boottime", False),
+    ("kern.clockrate", False),
+    ("vm.loadavg", True)
+]
+
+@pytest.mark.parametrize("sysctl_name, volatile", BINARY_SYSCTLS)
+def test_opaque_value_returns_complete_bytes(sysctl_name, volatile):
+    expected = subprocess.check_output(["/sbin/sysctl", "-b", sysctl_name])
+    value = freebsd_sysctl.Sysctl(sysctl_name).value
+    assert isinstance(value, bytes)
+    assert len(value) == len(expected)
+    if not volatile:
+        assert value == expected
