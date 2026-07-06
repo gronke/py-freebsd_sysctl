@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "freebsd-sysctl"
+description = "Native Python wrapper for FreeBSD sysctls using libc."
+readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE.txt"]
+authors = [
+    {name = "Stefan Grönke", email = "stefan@gronke.net"}
+]
+requires-python = ">=3.10"
+keywords = ["FreeBSD", "sysctl"]
+classifiers = [
+    "Operating System :: POSIX :: BSD :: FreeBSD",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed"
+]
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/gronke/py-freebsd_sysctl"
+Changelog = "https://github.com/gronke/py-freebsd_sysctl/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+    "pytest-benchmark"
+]
+
+[tool.setuptools]
+packages = ["freebsd_sysctl"]
+platforms = ["FreeBSD"]
+
+[tool.setuptools.dynamic]
+version = {attr = "freebsd_sysctl.__version__.__version__"}
+
+[tool.pytest.ini_options]
+addopts = "--verbose"
