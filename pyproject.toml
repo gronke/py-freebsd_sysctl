@@ -42,5 +42,24 @@ platforms = ["FreeBSD"]
 [tool.setuptools.dynamic]
 version = {attr = "freebsd_sysctl.__version__.__version__"}
 
+[tool.setuptools.package-data]
+freebsd_sysctl = ["py.typed"]
+
 [tool.pytest.ini_options]
 addopts = "--verbose"
+
+[tool.ruff]
+line-length = 79
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603"]
+
+[tool.mypy]
+files = ["freebsd_sysctl"]
+disallow_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
