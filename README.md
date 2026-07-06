@@ -26,7 +26,8 @@ It is meant for performant (read) access to sysctls, their type, value and descr
 176879
 ```
 
-With either a sysctl `name` or `oid` the other properties provide memoized access to lazy-loaded properties.
+With either a sysctl `name` or `oid` the other properties resolve lazily.
+Name, OID, type, size and description are memoized, while the value is read from the kernel on each access.
 
 ## Properties
 
@@ -56,21 +57,30 @@ It is developed and maintained by Stefan Grönke ([@gronke](https://github.com/g
 
 ### Unit Tests
 
-Unit tests may run on FreeBSD or HardenedBSD.
+The test suite runs on FreeBSD and compares the library against sysctl(8).
+
+```sh
+pip install -e ".[test]"
+pytest
+```
+
+On other operating systems the suite runs inside a FreeBSD virtual machine.
+See [tests/vm/README.md](tests/vm/README.md) for the QEMU harness that also drives continuous integration:
+
+```sh
+tests/vm/run.sh --release 14.4
+```
 
 ### Static Code Analysis
 
-The project enforces PEP-8 code style and MyPy strong typing via flake8, that is required to pass before merging any changes.
-Together with Bandit checks for common security issues the static code analysis can be ran on Linux and BSD code execution.
+ruff and mypy verify code style and typing on every change:
 
-```
-make install-dev
-make check
+```sh
+ruff check .
+mypy freebsd_sysctl
 ```
 
 ### Releases
 
 We try to *manually* keep a [Changelog](CHANGELOG.md), following the style on [changelog.md](https://changelog.md).
-New releases are tagged according to [Semver](https://semver.org/), released on [PyPi](https://pypi.org/project/libioc/), and published as [port](https://github.com/bsdci/ports).
-
-To get a port published, we need to [create a Bugzilla Issue in the Ports category](https://bugs.freebsd.org/bugzilla/enter_bug.cgi?component=Individual%20Port%28s%29&product=Ports%20%26%20Packages)
+New releases are tagged according to [Semver](https://semver.org/), released on [PyPI](https://pypi.org/project/freebsd-sysctl/), and packaged in the FreeBSD ports tree as [devel/py-freebsd-sysctl](https://cgit.freebsd.org/ports/tree/devel/py-freebsd-sysctl).
