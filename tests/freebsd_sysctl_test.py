@@ -142,7 +142,18 @@ def test_sysctl_values(benchmark, sysctl_types):
         "kern.msgbuf",
         "vm.phys_free",
         "net.inet.tcp.hostcache.list",
-        "net.inet.tcp.functions_available"
+        "net.inet.tcp.functions_available",
+        # per-process addresses randomized by ASLR
+        "kern.ps_strings",
+        "kern.usrstack",
+        # coupled to the momentary number of TCP connections
+        "net.inet.tcp.states",
+        "net.inet.tcp.pcbcount",
+        "net.inet.tcp.hostcache.count",
+        "net.inet.tcp.hostcache.histo",
+        "net.inet.tcp.cc.available",
+        # reads as an empty string from sysctl(8)
+        "kern.boottrace.reset"
     ]
 
     def lookup_values(sysctl_types):
@@ -151,6 +162,7 @@ def test_sysctl_values(benchmark, sysctl_types):
 
     raw_values = dict(benchmark(lookup_values, sysctl_types))
 
+    mismatches = []
     for sysctl_name, sysctl_type in sysctl_types.items():
         raw_value = raw_values[sysctl_name]
 
@@ -178,7 +190,12 @@ def test_sysctl_values(benchmark, sysctl_types):
         ]).strip().decode()
 
         current_value = str(raw_value).strip()
-        assert current_value == stdout, sysctl_name
+        if current_value != stdout:
+            mismatches.append(
+                f"{sysctl_name}: {current_value!r} != {stdout!r}"
+            )
+
+    assert mismatches == []
 
 
 def test_sysctl_descriptions(benchmark, sysctl_types):
