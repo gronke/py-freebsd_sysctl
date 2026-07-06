@@ -21,34 +21,33 @@
 # STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
 # IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
-import typing
 import ctypes
 import errno
 import struct
-import enum
+import typing
+
+import freebsd_sysctl.flags
 import freebsd_sysctl.libc
 import freebsd_sysctl.types
-import freebsd_sysctl.flags
-
-from freebsd_sysctl.__version__ import __version__
+from freebsd_sysctl.__version__ import __version__ as __version__
 
 CTL_MAXNAME = 24
-BUFSIZ = 1024 # see /include/stdio.h#L209
+BUFSIZ = 1024  # see /include/stdio.h#L209
 
 
 class Sysctl:
 
-    _name: typing.Optional[str]
-    _oid: typing.Optional[typing.List[int]]
-    _kind: typing.Optional[int]
-    _fmt = typing.Optional[str]
-    _size: typing.Optional[int]
-    _description: typing.Optional[str]
+    _name: str | None
+    _oid: list[int] | None
+    _kind: int | None
+    _fmt: str | None
+    _size: int | None
+    _description: str | None
 
     def __init__(
         self,
-        name: typing.Optional[str]=None,
-        oid: typing.Optional[typing.List[int]]=None
+        name: str | None = None,
+        oid: list[int] | None = None
     ) -> None:
         self._name = name
         self._oid = oid
@@ -58,32 +57,28 @@ class Sysctl:
         self._description = None
 
     @property
-    def oid(self) -> typing.List[int]:
+    def oid(self) -> list[int]:
         if self._oid is None:
-            if self.name is None:
+            if self._name is None:
                 raise ValueError("Name or OID required")
-            self._oid = self.name2oid(self.name)
+            self._oid = self.name2oid(self._name)
         return self._oid
 
     @property
     def name(self) -> str:
         if self._name is None:
-            if self.oid is None:
+            if self._oid is None:
                 raise ValueError("Name or OID required")
-            self._name = self.oid2name(self.oid)
+            self._name = self.oid2name(self._oid)
         return self._name
 
     @property
     def kind(self) -> int:
-        if self._kind is None:
-            self.__query_kind_and_fmt()
-        return self._kind
+        return self.__query_kind_and_fmt()[0]
 
     @property
-    def fmt(self) -> int:
-        if self._fmt is None:
-            self.__query_kind_and_fmt()
-        return self._fmt
+    def fmt(self) -> str:
+        return self.__query_kind_and_fmt()[1]
 
     @property
     def size(self) -> int:
@@ -92,15 +87,15 @@ class Sysctl:
         return self._size
 
     @property
-    def raw_value(self) -> typing.Any:
+    def raw_value(self) -> "freebsd_sysctl.types.CtlType":
         return self.query_value(self.oid, self.size, self.ctl_type)
 
     @property
     def value(self) -> typing.Any:
-        v = self.raw_value.value
-        if type(v) == str:
-            return v.strip("\n")
-        return v
+        value = self.raw_value.value
+        if isinstance(value, str):
+            return value.strip("\n")
+        return value
 
     @property
     def description(self) -> str:
@@ -109,11 +104,11 @@ class Sysctl:
         return self._description.strip("\n")
 
     @property
-    def next(self):
+    def next(self) -> "Sysctl":
         return self.__class__(oid=self.query_next(self.oid))
 
     @property
-    def children(self) -> typing.Iterator['Sysctl']:
+    def children(self) -> typing.Iterator["Sysctl"]:
         if self.ctl_type != freebsd_sysctl.types.NODE:
             return
         try:
@@ -126,11 +121,13 @@ class Sysctl:
             if err.errno != errno.ENOENT:
                 raise
 
-    def __query_kind_and_fmt(self) -> None:
-        self._kind, self._fmt = self.query_fmt(self.oid)
+    def __query_kind_and_fmt(self) -> tuple[int, str]:
+        if (self._kind is None) or (self._fmt is None):
+            self._kind, self._fmt = self.query_fmt(self.oid)
+        return (self._kind, self._fmt)
 
     @staticmethod
-    def name2oid(name: str) -> typing.List[int]:
+    def name2oid(name: str) -> list[int]:
         encoded_name = name.encode()
         res = (ctypes.c_int * CTL_MAXNAME)()
         oldlen = ctypes.c_size_t(ctypes.sizeof(res))
@@ -147,20 +144,20 @@ class Sysctl:
         return res[:oid_length]
 
     @staticmethod
-    def oid2name(oid: typing.List[int]) -> str:
+    def oid2name(oid: list[int]) -> str:
         buf = ctypes.create_string_buffer(BUFSIZ)
         oldlen = ctypes.c_size_t(ctypes.sizeof(buf))
         freebsd_sysctl.libc.sysctl([0, 1] + oid, buf, oldlen)
         return buf.value.decode()
 
     @staticmethod
-    def query_fmt(oid: typing.List[int]) -> typing.Tuple[int, str]:
+    def query_fmt(oid: list[int]) -> tuple[int, str]:
         buf = ctypes.create_string_buffer(BUFSIZ)
         oldlen = ctypes.c_size_t(ctypes.sizeof(buf))
         freebsd_sysctl.libc.sysctl([0, 4] + oid, buf, oldlen)
 
         if oldlen.value < 4:
-            raise Exception("response buffer too small")
+            raise ValueError("response buffer too small")
         result = buf.raw[:oldlen.value]
         kind, = struct.unpack("I", result[:4])
         null_pos = result.find(b"\x00", 4)
@@ -169,8 +166,8 @@ class Sysctl:
 
     @staticmethod
     def query_size(
-        oid: typing.List[int],
-        ctl_type: freebsd_sysctl.types.CtlType
+        oid: list[int],
+        ctl_type: "type[freebsd_sysctl.types.CtlType]"
     ) -> int:
         oldlen = ctypes.c_size_t()
         freebsd_sysctl.libc.sysctl(oid, None, oldlen)
@@ -178,10 +175,10 @@ class Sysctl:
 
     @staticmethod
     def query_value(
-        oid: typing.List[int],
+        oid: list[int],
         size: int,
-        ctl_type: freebsd_sysctl.types.CtlType
-    ) -> bytes:
+        ctl_type: "type[freebsd_sysctl.types.CtlType]"
+    ) -> "freebsd_sysctl.types.CtlType":
         # the value can grow between the size query and the read
         attempts = 4
         while True:
@@ -199,7 +196,7 @@ class Sysctl:
 
     @staticmethod
     def query_description(
-        oid: typing.List[int]
+        oid: list[int]
     ) -> str:
         buf = ctypes.create_string_buffer(BUFSIZ)
         oldlen = ctypes.c_size_t(ctypes.sizeof(buf))
@@ -207,7 +204,7 @@ class Sysctl:
         return buf.value.decode()
 
     @staticmethod
-    def query_next(oid: typing.List[int]) -> bytes:
+    def query_next(oid: list[int]) -> list[int]:
         buf = (ctypes.c_int * CTL_MAXNAME)()
         oldlen = ctypes.c_size_t(ctypes.sizeof(buf))
         freebsd_sysctl.libc.sysctl([0, 2] + oid, buf, oldlen)
@@ -216,16 +213,16 @@ class Sysctl:
         return buf[0:oid_length]
 
     @property
-    def ctl_type(self) -> freebsd_sysctl.types.CtlType:
+    def ctl_type(self) -> "type[freebsd_sysctl.types.CtlType]":
         return self.get_ctl_type(self.kind, self.fmt)
 
     @staticmethod
     def get_ctl_type(
         kind: int,
-        fmt: bytes
-    ) -> freebsd_sysctl.types.CtlType:
+        fmt: str
+    ) -> "type[freebsd_sysctl.types.CtlType]":
         return freebsd_sysctl.types.identify_type(kind, fmt)
 
     def has_flag(self, flag: int) -> bool:
-        """Return is the sysctl has a certain flag."""
+        """Return whether the sysctl has a certain flag."""
         return (self.kind & flag == flag) is True

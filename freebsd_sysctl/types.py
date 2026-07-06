@@ -22,22 +22,23 @@
 # IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 import ctypes
-import typing
 import struct
+import typing
 
 
 class CtlType:
     min_size = 0
     data: bytes
-    ctype: typing.Optional[type] = None
-    unpack_format: typing.Optional[str] = None
+    size: int
+    ctype: type | None = None
+    unpack_format: str | None = None
 
     def __init__(self, data: bytes, size: int) -> None:
         self.data = data
         self.size = size
 
     @property
-    def amount(self):
+    def amount(self) -> int:
         if self.min_size == 0:
             return 1
         return int(self.size / self.min_size)
@@ -159,7 +160,7 @@ class U32(CtlType):
     unpack_format = "I"
 
 
-def identify_type(kind: int, fmt: bytes) -> CtlType:
+def identify_type(kind: int, fmt: str) -> type[CtlType]:
     ctl_type = kind & 0xF
     if ctl_type == 1:
         return NODE
@@ -193,4 +194,4 @@ def identify_type(kind: int, fmt: bytes) -> CtlType:
     elif ctl_type == 15:
         return U32
     else:
-        raise Exception(f"Invalid ctl_type: {ctl_type}")
+        raise ValueError(f"Invalid ctl_type: {ctl_type}")
