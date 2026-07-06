@@ -21,7 +21,7 @@
 # STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
 # IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
-"""sysctl flags decoded from fmt."""
+"""sysctl flags decoded from kind."""
 RD = 0x80000000                     # Allow reads of variable
 WR = 0x40000000                     # Allow writes to the variable
 RW = (RD | WR)
@@ -31,7 +31,11 @@ SECURE = 0x08000000                 # Permit set only if securelevel<=0
 PRISON = 0x04000000                 # Prisoned roots can fiddle
 DYN = 0x02000000                    # Dynamic oid - can be freed
 SKIP = 0x01000000                   # Skip this sysctl when listing
-SECURE = 0x00F00000                 # Secure level
+MASK_SECURE = 0x00F00000            # Secure level
+SHIFT_SECURE = 20
+SECURE1 = (SECURE | (0 << SHIFT_SECURE))
+SECURE2 = (SECURE | (1 << SHIFT_SECURE))
+SECURE3 = (SECURE | (2 << SHIFT_SECURE))
 TUN = 0x00080000                    # Default value is loaded from getenv()
 RDTUN = (RD | TUN)
 RWTUN = (RW | TUN)
@@ -42,4 +46,5 @@ CAPRD = 0x00008000                  # Can be read in capability mode
 CAPWR = 0x00004000                  # Can be written in capability mode
 STATS = 0x00002000                  # Statistics, not a tuneable
 NOFETCH = 0x00001000                # Don't fetch tunable from getenv()
+NEEDGIANT = 0x00000800              # Handler requires Giant
 CAPRW = (CAPRD | CAPWR)
