@@ -299,3 +299,13 @@ def test_opaque_value_returns_complete_bytes(sysctl_name, volatile):
     assert len(value) == len(expected)
     if not volatile:
         assert value == expected
+def test_has_flag():
+    assert freebsd_sysctl.flags.SECURE == 0x08000000
+
+    read_only = freebsd_sysctl.Sysctl("kern.ostype")
+    assert read_only.has_flag(freebsd_sysctl.flags.RD) is True
+    assert read_only.has_flag(freebsd_sysctl.flags.WR) is False
+
+    writable = freebsd_sysctl.Sysctl("kern.hostname")
+    assert writable.has_flag(freebsd_sysctl.flags.RW) is True
+    assert writable.has_flag(freebsd_sysctl.flags.SECURE) is False
