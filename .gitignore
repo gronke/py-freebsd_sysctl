@@ -7,3 +7,5 @@ build/
 dist/
 *.egg-info/
 .eggs/
+*.qcow2
+*.iso
